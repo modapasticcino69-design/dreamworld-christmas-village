@@ -359,7 +359,7 @@
       <div class="info">
         <div>
           <strong>Giochi e classifica</strong>
-          <p>Puoi giocare dalle 18:00 del giorno di apertura alle 18:00 del giorno dopo. Ogni risposta corretta e la partecipazione alla sfida creativa valgono 1 punto. Per vedere i punteggi, scrivi <code>/classifica</code> al <a href="https://t.me/DreamworldChristmas2026Bot" target="_blank" rel="noopener">bot su Telegram</a>.</p>
+          <p>Puoi giocare dalle 18:00 del giorno di apertura alle 18:00 del giorno dopo. Ogni risposta corretta e l’invio di una proposta creativa valgono 1 punto. Nella sfida creativa puoi anche votare una proposta altrui. Per vedere i punteggi, scrivi <code>/classifica</code> al <a href="https://t.me/DreamworldChristmas2026Bot" target="_blank" rel="noopener">bot su Telegram</a>.</p>
           <button class="action" id="link-telegram" type="button">Collega Telegram</button>
         </div>
         <button class="action" id="preview" type="button">Prova una casella</button>
@@ -387,6 +387,7 @@
         <button class="action" type="submit">Invia</button>
       </form>
       <div id="game-votes"></div>
+      <section id="game-votes" aria-label="Votazione creativa" hidden></section>
       <p id="game-feedback" role="status"></p>
     </section>
     <form method="dialog" class="dialog-actions">
@@ -500,6 +501,7 @@
     const gameAnswer = document.querySelector("#game-answer");
     const gameChoice = document.querySelector("#game-choice");
     const gameChoiceLabel = document.querySelector("#game-choice-label");
+    const gameVotes = document.querySelector("#game-votes");
     const gameFeedback = document.querySelector("#game-feedback");
     const apiRoot = "https://dreamworld-christmas-bot.moda-pasticcino69.workers.dev";
     let sessionToken;
@@ -538,6 +540,8 @@
       gameAnswer.value = "";
       gameChoiceLabel.hidden = true;
       gameChoice.replaceChildren();
+      gameVotes.hidden = true;
+      gameVotes.replaceChildren();
       gameFeedback.textContent = "";
     }
 
@@ -564,7 +568,9 @@
         if (!session.day) return;
         const state = await calendarRequest("/api/games/" + session.day);
         if (session !== gameSession) return;
-        const changed = JSON.stringify(state.games) !== JSON.stringify(gameState?.games) || state.phase !== gameState?.phase;
+        const changed = state.phase !== gameState?.phase || state.voted !== gameState?.voted ||
+          JSON.stringify(state.games) !== JSON.stringify(gameState?.games) ||
+          JSON.stringify(state.proposals) !== JSON.stringify(gameState?.proposals);
         gameState = state;
         if (!changed) return;
         const games = state.games ?? [];
@@ -588,6 +594,24 @@
       gamePrompt.textContent = game?.prompt ?? (gameState?.phase === "finished"
         ? "I minigiochi di questa casella sono terminati." : "I minigiochi si aprono alle 18:00.");
       gameForm.hidden = !game || game.submitted;
+      gameVotes.hidden = game?.round !== 4;
+      gameVotes.replaceChildren();
+      if (gameVotes.hidden) return;
+      const proposals = (gameState.proposals ?? []).filter(proposal => !proposal.own);
+      const tip = document.createElement("p");
+      tip.textContent = gameState.voted ? "Hai già votato."
+        : proposals.length ? "Scegli una proposta. Hai un voto."
+        : "Le proposte degli altri giocatori appariranno qui.";
+      gameVotes.append(tip);
+      if (gameState.voted) return;
+      for (const proposal of proposals) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "action";
+        button.textContent = "🎄 " + proposal.text;
+        button.addEventListener("click", () => submitGame({ proposalId: proposal.id }));
+        gameVotes.append(button);
+      }
     }
 
     gameChoice.addEventListener("change", () => {
@@ -598,8 +622,8 @@
 
     async function submitGame(data) {
       const session = gameSession;
-      const state = gameState;
-      if (!session?.day || !state?.round || session.sending) return;
+      const round = Number(gameChoice.value);
+      if (!session?.day || !round || session.sending) return;
       session.sending = true;
       try {
         const result = await calendarRequest("/api/games/" + session.day, { ...data, round });
