@@ -33,7 +33,7 @@
     <div class="card">
       <p>Ricomponi due copertine da 16 tessere. Tocca o clicca due tessere per scambiarle.</p>
       <p>In gara vince chi completa entrambe nel minor tempo totale. Chi vince sceglie uno dei due progetti e riceve 1 o 2 capitoli di quel progetto.</p>
-      <p><strong>Orari della gara</strong><br>4, 5, 11, 12, 18 e 19 dicembre 2026<br>Gioco dalle 10:00 alle 18:00. La classifica con i tre tempi migliori sarà pubblicata tra le 18:00 e le 19:00.</p>
+      <p><strong>Orari della gara</strong><br>4, 5, 11, 12, 18 e 19 dicembre 2026<br>Gioco dalle 10:00 alle 18:00. Dalle 18:00 l’organizzatrice può consultare i tre tempi migliori.</p>
       <div id="day-controls"><label for="day">Giornata da provare</label> <select id="day"></select></div>
       <button class="action" id="start" type="button">Inizia la prova</button>
       <a id="race-link" target="_blank" rel="noopener" hidden>Collega Telegram e premi Avvia</a>
@@ -196,7 +196,7 @@
       try {
         const { total } = await raceRequest(racePath, { action: "finish", moves });
         document.querySelector("#final-time").textContent = "Tempo registrato: " + formatTime(total);
-        status.textContent = "Classifica disponibile nel bot dalle 18:00 con /classificacopertine " + raceDay + ".";
+        status.textContent = "Risultato salvato. L’organizzatrice può consultare la classifica nel bot.";
       } catch (error) {
         status.textContent = error.message || "Risultato non registrato.";
         resend.hidden = false;
