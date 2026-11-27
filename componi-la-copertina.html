@@ -82,12 +82,18 @@
     const official = raceIndex !== -1;
     const tiebreak = official && params.get("spareggio") === "1";
     const racePath = "/api/covers/" + raceDay + (tiebreak ? "/spareggio" : "");
+    const progressKey = "dreamworld-cover-progress-" + raceDay + (tiebreak ? "-spareggio" : "");
     const raceLink = document.querySelector("#race-link");
     const resend = document.querySelector("#resend");
     const api = "https://dreamworld-christmas-bot.moda-pasticcino69.workers.dev";
     let boards;
     let moves;
     let elapsedAtStart = 0;
+    let attemptStartedAt;
+
+    function saveProgress() {
+      if (official) localStorage.setItem(progressKey, JSON.stringify({ startedAt: attemptStartedAt, moves }));
+    }
     if (official) {
       day.value = String(tiebreak ? rounds.length - 1 : raceIndex);
       day.disabled = true;
@@ -120,6 +126,18 @@
       const order = (official ? boards : orders)[round];
       const image = images[round];
       const pieces = [...order];
+      if (official) {
+        for (const [a, b] of moves[round]) [pieces[a], pieces[b]] = [pieces[b], pieces[a]];
+        if (pieces.every((piece, index) => piece === index)) {
+          if (round + 1 < trial.length) return showPuzzle(round + 1);
+          cancelAnimationFrame(frame);
+          game.hidden = true;
+          result.hidden = false;
+          document.querySelector("#result-title").textContent = "Puzzle completati";
+          saveResult();
+          return;
+        }
+      }
       let selected = null;
       progress.textContent = "Copertina " + (round + 1) + " di " + trial.length;
       board.style.aspectRatio = image.naturalWidth + " / " + image.naturalHeight;
@@ -136,6 +154,7 @@
           else {
             if (official) moves[round].push([selected, index]);
             [pieces[selected], pieces[index]] = [pieces[index], pieces[selected]];
+            saveProgress();
             selected = null;
           }
           render();
@@ -196,6 +215,7 @@
       try {
         const { total } = await raceRequest(racePath, { action: "finish", moves });
         document.querySelector("#final-time").textContent = "Tempo registrato: " + formatTime(total);
+        localStorage.removeItem(progressKey);
         status.textContent = "Risultato salvato. L’organizzatrice può consultare la classifica nel bot.";
       } catch (error) {
         status.textContent = error.message || "Risultato non registrato.";
@@ -237,8 +257,17 @@
           }
           const attempt = await raceRequest(racePath, { action: "start" });
           boards = attempt.boards;
+          attemptStartedAt = attempt.startedAt;
           elapsedAtStart = attempt.now - attempt.startedAt;
           moves = boards.map(() => []);
+          try {
+            const saved = JSON.parse(localStorage.getItem(progressKey));
+            if (saved?.startedAt === attemptStartedAt && Array.isArray(saved.moves) &&
+                saved.moves.length === boards.length && saved.moves.every(swaps => Array.isArray(swaps) &&
+                  swaps.length <= 512 && swaps.every(swap => Array.isArray(swap) && swap.length === 2 &&
+                    swap.every(slot => Number.isInteger(slot) && slot >= 0 && slot < 16)))) moves = saved.moves;
+          } catch {}
+          saveProgress();
         } catch (error) {
           status.textContent = error.message || "Gara momentaneamente non disponibile.";
           dayControls.hidden = false;
@@ -250,8 +279,8 @@
       status.textContent = "";
       game.hidden = false;
       startedAt = performance.now() - elapsedAtStart;
-      showPuzzle(0);
       tick();
+      showPuzzle(0);
     }
 
     start.addEventListener("click", play);
